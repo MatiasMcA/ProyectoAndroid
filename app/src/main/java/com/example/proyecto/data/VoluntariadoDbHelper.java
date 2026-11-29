@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import com.example.proyecto.model.Actividad;
 import com.example.proyecto.model.Inscripcion;
+import com.example.proyecto.model.InscripcionNube;
 import com.example.proyecto.data.VoluntariadoContract.ActividadEntry;
 import com.example.proyecto.data.VoluntariadoContract.InscripcionEntry;
 import com.example.proyecto.data.VoluntariadoContract.UsuarioEntry;
@@ -566,5 +567,71 @@ public class VoluntariadoDbHelper extends SQLiteOpenHelper {
         Calendar calendario = Calendar.getInstance();
         calendario.add(Calendar.DAY_OF_YEAR, dias);
         return new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(calendario.getTime());
+    }
+
+    /**
+     * Arma el objeto que se guarda en Firebase al inscribirse en una actividad.
+     *
+     * @param actividadId identificador de la actividad
+     * @return datos de la inscripción, o null si la actividad no existe
+     * @throws IllegalArgumentException si falta una columna esperada (error de esquema)
+     */
+    public InscripcionNube obtenerInscripcionNube(long actividadId) {
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.query(ActividadEntry.TABLE_NAME,
+                PROYECCION_ACTIVIDAD_COMPLETA,
+                ActividadEntry._ID + " = ?",
+                new String[]{String.valueOf(actividadId)},
+                null, null, null)) {
+            if (!cursor.moveToFirst()) {
+                return null;
+            }
+            String nombre = cursor.getString(cursor.getColumnIndexOrThrow(ActividadEntry.COLUMN_NOMBRE));
+            String fecha = cursor.getString(cursor.getColumnIndexOrThrow(ActividadEntry.COLUMN_FECHA));
+            String lugar = cursor.getString(cursor.getColumnIndexOrThrow(ActividadEntry.COLUMN_LUGAR));
+            int horas = cursor.getInt(cursor.getColumnIndexOrThrow(ActividadEntry.COLUMN_HORAS));
+            return new InscripcionNube(actividadId, nombre, fecha, lugar, horas, ESTADO_INSCRITO);
+        }
+    }
+
+    /**
+     * Elimina la inscripción de un usuario en una actividad y devuelve el cupo, dentro de una transacción.
+     *
+     * @param usuarioId   identificador del usuario
+     * @param actividadId identificador de la actividad
+     */
+    public void cancelarInscripcionPorActividad(long usuarioId, long actividadId) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            int borradas = db.delete(InscripcionEntry.TABLE_NAME,
+                    InscripcionEntry.COLUMN_USUARIO_ID + " = ? AND " +
+                            InscripcionEntry.COLUMN_ACTIVIDAD_ID + " = ?",
+                    new String[]{String.valueOf(usuarioId), String.valueOf(actividadId)});
+            if (borradas > 0) {
+                db.execSQL("UPDATE " + ActividadEntry.TABLE_NAME + " SET " + ActividadEntry.COLUMN_CUPOS +
+                                " = " + ActividadEntry.COLUMN_CUPOS + " + 1 WHERE " + ActividadEntry._ID + " = ?",
+                        new Object[]{actividadId});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Marca como completada la inscripción de un usuario en una actividad.
+     *
+     * @param usuarioId   identificador del usuario
+     * @param actividadId identificador de la actividad
+     */
+    public void completarInscripcionPorActividad(long usuarioId, long actividadId) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues valores = new ContentValues();
+        valores.put(InscripcionEntry.COLUMN_ESTADO, ESTADO_COMPLETADA);
+        db.update(InscripcionEntry.TABLE_NAME, valores,
+                InscripcionEntry.COLUMN_USUARIO_ID + " = ? AND " +
+                        InscripcionEntry.COLUMN_ACTIVIDAD_ID + " = ?",
+                new String[]{String.valueOf(usuarioId), String.valueOf(actividadId)});
     }
 }

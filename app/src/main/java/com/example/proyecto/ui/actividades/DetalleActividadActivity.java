@@ -18,8 +18,10 @@ import androidx.core.view.WindowInsetsCompat;
 import com.example.proyecto.R;
 import com.example.proyecto.data.VoluntariadoContract.ActividadEntry;
 import com.example.proyecto.data.VoluntariadoDbHelper;
+import com.example.proyecto.data.InscripcionesNube;
 import com.example.proyecto.util.EjecutorBd;
 import com.example.proyecto.util.RecordatorioHelper;
+import com.example.proyecto.model.InscripcionNube;
 
 public class DetalleActividadActivity extends AppCompatActivity {
 
@@ -103,6 +105,8 @@ public class DetalleActividadActivity extends AppCompatActivity {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
             long usuarioId = dbHelper.obtenerUsuarioId(correo);
             int resultado = dbHelper.inscribirUsuario(usuarioId, actividadId);
+            InscripcionNube nube = resultado == VoluntariadoDbHelper.RESULTADO_OK
+                    ? dbHelper.obtenerInscripcionNube(actividadId) : null;
             dbHelper.close();
 
             EjecutorBd.enPrincipal(() -> {
@@ -114,6 +118,7 @@ public class DetalleActividadActivity extends AppCompatActivity {
                     Toast.makeText(this, R.string.msg_inscripcion_ok, Toast.LENGTH_SHORT).show();
                     RecordatorioHelper.programar(getApplicationContext(), actividadId,
                             nombreActividad, fechaActividad, lugarActividad);
+                    InscripcionesNube.guardar(nube);
                     finish();
                 } else if (resultado == VoluntariadoDbHelper.RESULTADO_YA_INSCRITO) {
                     Toast.makeText(this, R.string.error_ya_inscrito, Toast.LENGTH_SHORT).show();
