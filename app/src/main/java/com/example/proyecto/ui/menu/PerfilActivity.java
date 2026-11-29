@@ -22,6 +22,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
@@ -32,6 +33,15 @@ import com.example.proyecto.R;
 import com.example.proyecto.data.VoluntariadoContract.UsuarioEntry;
 import com.example.proyecto.data.VoluntariadoDbHelper;
 import com.example.proyecto.ui.auth.MainActivity;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,12 +62,14 @@ public class PerfilActivity extends AppCompatActivity {
     private Button btnAcerca;
     private Button btnCerrarSesion;
 
-    private final String sede = "Santo Tomás Iquique";
     private long usuarioId = -1;
+    private Uri uriFotoActual;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler handlerPrincipal = new Handler(Looper.getMainLooper());
     private ActivityResultLauncher<Intent> lanzadorCamara;
+    private ValueEventListener listenerFirebase;
+    private DatabaseReference userRef;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -88,6 +100,7 @@ public class PerfilActivity extends AppCompatActivity {
                 resultado -> {
                     if (resultado.getResultCode() == RESULT_OK) {
                         cargarFotoPerfil();
+                        subirFotoAFirebase();
                         Toast.makeText(this, R.string.msg_foto_guardada, Toast.LENGTH_SHORT).show();
                     }
                 });
@@ -96,6 +109,7 @@ public class PerfilActivity extends AppCompatActivity {
         tvCorreoPerfil.setText(getString(R.string.perfil_correo, correo));
         tvSedePerfil.setText(getString(R.string.perfil_sede, getString(R.string.sede_institucion)));
         cargarDatosUsuario(correo);
+        configurarSincronizacionFirebase();
 
         btnTomarFoto.setOnClickListener(v -> tomarFoto());
 
@@ -103,6 +117,7 @@ public class PerfilActivity extends AppCompatActivity {
                 startActivity(new Intent(this, AcercaActivity.class)));
 
         btnCerrarSesion.setOnClickListener(v -> {
+            FirebaseAuth.getInstance().signOut();
             Intent intent = new Intent(this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);
@@ -112,7 +127,37 @@ public class PerfilActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (userRef != null && listenerFirebase != null) {
+            userRef.removeEventListener(listenerFirebase);
+        }
         executor.shutdown();
+    }
+
+    private void configurarSincronizacionFirebase() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) return;
+
+        userRef = FirebaseDatabase.getInstance().getReference("usuarios").child(user.getUid());
+        listenerFirebase = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (snapshot.exists()) {
+                    String nombre = snapshot.child("nombre").getValue(String.class);
+                    String carrera = snapshot.child("carrera").getValue(String.class);
+                    if (nombre != null) {
+                        tvNombrePerfil.setText(getString(R.string.perfil_nombre, nombre));
+                    }
+                    if (carrera != null) {
+                        tvCarreraPerfil.setText(getString(R.string.perfil_carrera, carrera));
+                    }
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+            }
+        };
+        userRef.addValueEventListener(listenerFirebase);
     }
 
     private void cargarDatosUsuario(String correo) {
@@ -147,15 +192,16 @@ public class PerfilActivity extends AppCompatActivity {
 
     private void tomarFoto() {
         File carpeta = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        if (carpeta == null || usuarioId < 0) {
+        if (carpeta == null) {
             Toast.makeText(this, R.string.error_foto, Toast.LENGTH_SHORT).show();
             return;
         }
-        File archivoFoto = new File(carpeta, "perfil_" + usuarioId + ".jpg");
-        Uri uriFoto = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", archivoFoto);
+        String idNombre = usuarioId >= 0 ? String.valueOf(usuarioId) : "temp";
+        File archivoFoto = new File(carpeta, "perfil_" + idNombre + ".jpg");
+        uriFotoActual = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", archivoFoto);
 
         Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-        intent.putExtra(MediaStore.EXTRA_OUTPUT, uriFoto);
+        intent.putExtra(MediaStore.EXTRA_OUTPUT, uriFotoActual);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         try {
             lanzadorCamara.launch(intent);
@@ -164,12 +210,29 @@ public class PerfilActivity extends AppCompatActivity {
         }
     }
 
+    private void subirFotoAFirebase() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || uriFotoActual == null) return;
+
+        String uid = user.getUid();
+        StorageReference storageRef = FirebaseStorage.getInstance().getReference("fotos_perfil/" + uid + ".jpg");
+
+        storageRef.putFile(uriFotoActual).addOnSuccessListener(taskSnapshot ->
+                storageRef.getDownloadUrl().addOnSuccessListener(downloadUri -> {
+                    if (userRef != null) {
+                        userRef.child("fotoUrl").setValue(downloadUri.toString());
+                    }
+                })
+        );
+    }
+
     private void cargarFotoPerfil() {
         File carpeta = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-        if (carpeta == null || usuarioId < 0) {
+        if (carpeta == null) {
             return;
         }
-        File archivo = new File(carpeta, "perfil_" + usuarioId + ".jpg");
+        String idNombre = usuarioId >= 0 ? String.valueOf(usuarioId) : "temp";
+        File archivo = new File(carpeta, "perfil_" + idNombre + ".jpg");
         if (!archivo.exists() || archivo.length() == 0) {
             return;
         }

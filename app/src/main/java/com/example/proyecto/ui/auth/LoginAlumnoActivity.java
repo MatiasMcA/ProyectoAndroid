@@ -20,6 +20,7 @@ import com.example.proyecto.ui.menu.MenuPrincipalActivity;
 import com.example.proyecto.util.EjecutorBd;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.FirebaseAuth;
 
 public class LoginAlumnoActivity extends AppCompatActivity {
 
@@ -29,6 +30,8 @@ public class LoginAlumnoActivity extends AppCompatActivity {
     private TextInputEditText etPassword;
     private Button btnIngresar;
     private TextView tvIrRegistro;
+
+    private FirebaseAuth mAuth;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,6 +46,8 @@ public class LoginAlumnoActivity extends AppCompatActivity {
             return insets;
         });
         findViewById(R.id.btnVolver).setOnClickListener(v -> finish());
+
+        mAuth = FirebaseAuth.getInstance();
 
         tilCorreo = findViewById(R.id.tilCorreo);
         tilPassword = findViewById(R.id.tilPassword);
@@ -80,26 +85,37 @@ public class LoginAlumnoActivity extends AppCompatActivity {
         }
 
         btnIngresar.setEnabled(false);
-        EjecutorBd.enSegundoPlano(() -> {
-            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
-            boolean valido = dbHelper.validarLogin(correo, password);
-            dbHelper.close();
 
-            EjecutorBd.enPrincipal(() -> {
-                if (isDestroyed()) {
-                    return;
-                }
-                btnIngresar.setEnabled(true);
-                if (!valido) {
-                    tilPassword.setError(getString(R.string.error_credenciales));
-                    return;
-                }
-                Toast.makeText(this, R.string.msg_login_ok, Toast.LENGTH_SHORT).show();
-                Intent intent = new Intent(this, MenuPrincipalActivity.class);
-                intent.putExtra("correo", correo);
-                startActivity(intent);
-                finish();
-            });
-        });
+        mAuth.signInWithEmailAndPassword(correo, password)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        ingresoExitoso(correo);
+                    } else {
+                        EjecutorBd.enSegundoPlano(() -> {
+                            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
+                            boolean validoLocal = dbHelper.validarLogin(correo, password);
+                            dbHelper.close();
+
+                            EjecutorBd.enPrincipal(() -> {
+                                if (isDestroyed()) return;
+                                if (validoLocal) {
+                                    ingresoExitoso(correo);
+                                } else {
+                                    btnIngresar.setEnabled(true);
+                                    tilPassword.setError(getString(R.string.error_credenciales));
+                                }
+                            });
+                        });
+                    }
+                });
+    }
+
+    private void ingresoExitoso(String correo) {
+        btnIngresar.setEnabled(true);
+        Toast.makeText(this, R.string.msg_login_ok, Toast.LENGTH_SHORT).show();
+        Intent intent = new Intent(this, MenuPrincipalActivity.class);
+        intent.putExtra("correo", correo);
+        startActivity(intent);
+        finish();
     }
 }

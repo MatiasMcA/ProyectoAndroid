@@ -20,6 +20,13 @@ import com.example.proyecto.data.VoluntariadoDbHelper;
 import com.example.proyecto.util.EjecutorBd;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class RegistroAlumnoActivity extends AppCompatActivity {
 
@@ -35,6 +42,8 @@ public class RegistroAlumnoActivity extends AppCompatActivity {
     private Button btnRegistrarme;
     private TextView tvIrLogin;
 
+    private FirebaseAuth mAuth;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -48,6 +57,8 @@ public class RegistroAlumnoActivity extends AppCompatActivity {
             return insets;
         });
         findViewById(R.id.btnVolver).setOnClickListener(v -> finish());
+
+        mAuth = FirebaseAuth.getInstance();
 
         tilNombre = findViewById(R.id.tilNombre);
         tilCorreo = findViewById(R.id.tilCorreo);
@@ -103,29 +114,40 @@ public class RegistroAlumnoActivity extends AppCompatActivity {
         }
 
         btnRegistrarme.setEnabled(false);
-        EjecutorBd.enSegundoPlano(() -> {
-            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
-            boolean existe = dbHelper.existeCorreo(correo);
-            long resultado = existe ? -1 : dbHelper.insertarUsuario(nombre, correo, password, carrera);
-            dbHelper.close();
 
-            EjecutorBd.enPrincipal(() -> {
-                if (isDestroyed()) {
-                    return;
-                }
-                btnRegistrarme.setEnabled(true);
-                if (existe) {
-                    tilCorreo.setError(getString(R.string.error_correo_existente));
-                    return;
-                }
-                if (resultado == -1) {
-                    Toast.makeText(this, R.string.error_registro, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Toast.makeText(this, R.string.msg_registro_ok, Toast.LENGTH_SHORT).show();
-                irALogin();
-            });
-        });
+        mAuth.createUserWithEmailAndPassword(correo, password)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        FirebaseUser user = mAuth.getCurrentUser();
+                        String uid = user != null ? user.getUid() : "";
+
+                        DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("usuarios").child(uid);
+                        Map<String, Object> datosUsuario = new HashMap<>();
+                        datosUsuario.put("uid", uid);
+                        datosUsuario.put("nombre", nombre);
+                        datosUsuario.put("correo", correo);
+                        datosUsuario.put("carrera", carrera);
+                        userRef.setValue(datosUsuario);
+
+                        EjecutorBd.enSegundoPlano(() -> {
+                            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
+                            if (!dbHelper.existeCorreo(correo)) {
+                                dbHelper.insertarUsuario(nombre, correo, password, carrera);
+                            }
+                            dbHelper.close();
+
+                            EjecutorBd.enPrincipal(() -> {
+                                if (isDestroyed()) return;
+                                btnRegistrarme.setEnabled(true);
+                                Toast.makeText(this, R.string.msg_registro_ok, Toast.LENGTH_SHORT).show();
+                                irALogin();
+                            });
+                        });
+                    } else {
+                        btnRegistrarme.setEnabled(true);
+                        tilCorreo.setError(getString(R.string.error_correo_existente));
+                    }
+                });
     }
 
     private void irALogin() {
