@@ -48,6 +48,10 @@ import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * Actividad encargada de gestionar el perfil del usuario, la captura y almacenamiento de la foto de perfil
+ * en el almacenamiento del dispositivo y Firebase Storage, así como la sincronización reactiva con Realtime Database.
+ */
 public class PerfilActivity extends AppCompatActivity {
 
     private static final int ANCHO_MAXIMO_FOTO = 400;
@@ -71,6 +75,11 @@ public class PerfilActivity extends AppCompatActivity {
     private ValueEventListener listenerFirebase;
     private DatabaseReference userRef;
 
+    /**
+     * Inicializa la actividad de perfil, configura las vistas, los escuchadores de los botones, la cámara y la sincronización con Firebase.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -124,6 +133,9 @@ public class PerfilActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Remueve los escuchadores de Firebase y apaga el servicio ejecutor de hilos al destruir la actividad.
+     */
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -133,6 +145,9 @@ public class PerfilActivity extends AppCompatActivity {
         executor.shutdown();
     }
 
+    /**
+     * Configura el escuchador en tiempo real (ValueEventListener) con Firebase Realtime Database para sincronizar el nombre y la carrera del usuario.
+     */
     private void configurarSincronizacionFirebase() {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null) return;
@@ -160,6 +175,11 @@ public class PerfilActivity extends AppCompatActivity {
         userRef.addValueEventListener(listenerFirebase);
     }
 
+    /**
+     * Carga asíncronamente desde la base de datos SQLite local los datos del usuario, sus horas acumuladas y su foto guardada.
+     *
+     * @param correo el correo electrónico del usuario
+     */
     private void cargarDatosUsuario(String correo) {
         executor.execute(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(this);
@@ -190,6 +210,9 @@ public class PerfilActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Prepara la ruta del archivo de imagen y dispara el Intent para tomar una foto utilizando la cámara del dispositivo.
+     */
     private void tomarFoto() {
         File carpeta = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
         if (carpeta == null) {
@@ -210,22 +233,35 @@ public class PerfilActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Sube la foto capturada a Firebase Storage y actualiza el campo de URL en la referencia del usuario en Realtime Database.
+     */
     private void subirFotoAFirebase() {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user == null || uriFotoActual == null) return;
+        if (user == null || uriFotoActual == null) {
+            Toast.makeText(this, "La foto se guardó solo en el dispositivo", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         String uid = user.getUid();
         StorageReference storageRef = FirebaseStorage.getInstance().getReference("fotos_perfil/" + uid + ".jpg");
 
-        storageRef.putFile(uriFotoActual).addOnSuccessListener(taskSnapshot ->
-                storageRef.getDownloadUrl().addOnSuccessListener(downloadUri -> {
-                    if (userRef != null) {
-                        userRef.child("fotoUrl").setValue(downloadUri.toString());
-                    }
-                })
-        );
+        storageRef.putFile(uriFotoActual)
+                .addOnSuccessListener(taskSnapshot ->
+                        storageRef.getDownloadUrl().addOnSuccessListener(downloadUri -> {
+                            if (userRef != null) {
+                                userRef.child("fotoUrl").setValue(downloadUri.toString());
+                            }
+                        })
+                )
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "La foto se guardó solo en el dispositivo", Toast.LENGTH_SHORT).show()
+                );
     }
 
+    /**
+     * Carga y decodifica en segundo plano la foto de perfil almacenada localmente en el dispositivo.
+     */
     private void cargarFotoPerfil() {
         File carpeta = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
         if (carpeta == null) {
@@ -246,6 +282,12 @@ public class PerfilActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Decodifica un archivo de imagen ajustando su tamaño para no exceder las dimensiones máximas permitidas.
+     *
+     * @param archivo el archivo de imagen a decodificar
+     * @return un objeto Bitmap optimizado y orientado correctamente, o null si falla la lectura
+     */
     private Bitmap decodificarFoto(File archivo) {
         BitmapFactory.Options opciones = new BitmapFactory.Options();
         opciones.inJustDecodeBounds = true;
@@ -263,6 +305,13 @@ public class PerfilActivity extends AppCompatActivity {
         return rotarSegunExif(bitmap, archivo);
     }
 
+    /**
+     * Lee la orientación EXIF de la imagen y aplica la rotación requerida al Bitmap devuelto.
+     *
+     * @param bitmap el Bitmap original
+     * @param archivo el archivo de imagen de origen
+     * @return el Bitmap ajustado según la rotación de la cámara
+     */
     private Bitmap rotarSegunExif(Bitmap bitmap, File archivo) {
         try {
             ExifInterface exif = new ExifInterface(archivo.getAbsolutePath());
