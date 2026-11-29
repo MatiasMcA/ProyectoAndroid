@@ -23,8 +23,8 @@ import com.google.firebase.database.ValueEventListener;
 import java.util.ArrayList;
 
 /**
- * Muestra las actividades completadas y el total de horas. Con sesión de Firebase se actualiza en
- * tiempo real; sin sesión se lee de SQLite.
+ * Actividad que muestra las actividades de voluntariado completadas por el usuario y el cálculo total de horas acumuladas,
+ * sincronizando los datos en tiempo real mediante Firebase o leyéndolos desde SQLite local.
  */
 public class HistorialHorasActivity extends AppCompatActivity {
 
@@ -35,6 +35,11 @@ public class HistorialHorasActivity extends AppCompatActivity {
     private String correo;
     private ValueEventListener escucha;
 
+    /**
+     * Inicializa la actividad de historial, configura el RecyclerView, el adaptador y obtiene los extras del Intent.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -57,6 +62,9 @@ public class HistorialHorasActivity extends AppCompatActivity {
         rvHistorial.setAdapter(adapter);
     }
 
+    /**
+     * Inicia la sincronización en tiempo real de las inscripciones completadas con Firebase Realtime Database o desde SQLite local al iniciar la actividad.
+     */
     @Override
     protected void onStart() {
         super.onStart();
@@ -82,6 +90,9 @@ public class HistorialHorasActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Detiene y remueve el escuchador de eventos en tiempo real de Firebase al detenerse la actividad.
+     */
     @Override
     protected void onStop() {
         super.onStop();
@@ -91,6 +102,12 @@ public class HistorialHorasActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Actualiza la lista de actividades completadas en el adaptador, refresca el total de horas e intercambia la visibilidad del mensaje de lista vacía.
+     *
+     * @param lista la lista de inscripciones completadas a mostrar
+     * @param total la suma total de horas de voluntariado completadas
+     */
     private void mostrar(ArrayList<Inscripcion> lista, int total) {
         completadas.clear();
         completadas.addAll(lista);
@@ -99,6 +116,9 @@ public class HistorialHorasActivity extends AppCompatActivity {
         tvVacioHistorial.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    /**
+     * Carga de forma asíncrona las inscripciones completadas y el total de horas desde la base de datos SQLite local.
+     */
     private void cargarDesdeSqlite() {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());

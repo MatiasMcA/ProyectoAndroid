@@ -34,6 +34,10 @@ import com.google.android.gms.maps.model.MarkerOptions;
 
 import java.util.ArrayList;
 
+/**
+ * Actividad que muestra un mapa interactivo de Google Maps con marcadores para cada actividad de voluntariado
+ * y obtiene la ubicación GPS actual del dispositivo en tiempo real.
+ */
 public class MapaActivity extends AppCompatActivity implements OnMapReadyCallback {
 
     private static final int LOCATION_PERMISSION_REQ_CODE = 100;
@@ -42,6 +46,11 @@ public class MapaActivity extends AppCompatActivity implements OnMapReadyCallbac
     private FusedLocationProviderClient fusedClient;
     private boolean ubicacionCentrada = false;
 
+    /**
+     * Inicializa la actividad de mapa, obtiene el cliente de ubicación FusedLocationProviderClient y prepara el fragmento del mapa.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -61,6 +70,11 @@ public class MapaActivity extends AppCompatActivity implements OnMapReadyCallbac
         mapFragment.getMapAsync(this);
     }
 
+    /**
+     * Se invoca cuando el mapa interactivo de Google Maps está disponible y listo para interactuar.
+     *
+     * @param googleMap la instancia de GoogleMap cargada
+     */
     @Override
     public void onMapReady(GoogleMap googleMap) {
         mMap = googleMap;
@@ -68,6 +82,9 @@ public class MapaActivity extends AppCompatActivity implements OnMapReadyCallbac
         verificarPermisoUbicacion();
     }
 
+    /**
+     * Carga asíncronamente las coordenadas de todas las actividades registradas en SQLite y las añade como marcadores al mapa.
+     */
     private void agregarMarcadoresActividades() {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
@@ -102,6 +119,9 @@ public class MapaActivity extends AppCompatActivity implements OnMapReadyCallbac
         });
     }
 
+    /**
+     * Verifica si el permiso de ubicación fina ha sido concedido por el usuario; de lo contrario, solicita los permisos necesarios.
+     */
     private void verificarPermisoUbicacion() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -114,6 +134,13 @@ public class MapaActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
     }
 
+    /**
+     * Procesa la respuesta del usuario ante la solicitud de permisos de ubicación en tiempo de ejecución.
+     *
+     * @param requestCode el código numérico de la solicitud de permisos
+     * @param permissions el arreglo de permisos solicitados
+     * @param grantResults los resultados de la concesión para cada permiso
+     */
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
                                            @NonNull int[] grantResults) {
@@ -133,6 +160,9 @@ public class MapaActivity extends AppCompatActivity implements OnMapReadyCallbac
         }
     }
 
+    /**
+     * Obtiene de forma asíncrona la ubicación actual del usuario y coloca un marcador especial en el mapa centrando la cámara.
+     */
     @SuppressLint("MissingPermission")
     private void mostrarUbicacionUsuario() {
         mMap.setMyLocationEnabled(true);

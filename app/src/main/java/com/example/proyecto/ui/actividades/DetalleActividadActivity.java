@@ -23,6 +23,9 @@ import com.example.proyecto.util.EjecutorBd;
 import com.example.proyecto.util.RecordatorioHelper;
 import com.example.proyecto.model.InscripcionNube;
 
+/**
+ * Actividad que muestra los detalles completos de una actividad de voluntariado y permite al usuario inscribirse o abrir su ubicación geográfica en un mapa externo.
+ */
 public class DetalleActividadActivity extends AppCompatActivity {
 
     private TextView tvNombre;
@@ -38,6 +41,11 @@ public class DetalleActividadActivity extends AppCompatActivity {
     private String fechaActividad;
     private String lugarActividad;
 
+    /**
+     * Inicializa la actividad de detalle, configura los botones de navegación, obtiene los extras del Intent e inicia la lectura de datos.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -65,6 +73,9 @@ public class DetalleActividadActivity extends AppCompatActivity {
         cargarActividad();
     }
 
+    /**
+     * Carga de manera asíncrona los detalles de la actividad desde la base de datos SQLite y actualiza los campos de texto de la interfaz.
+     */
     private void cargarActividad() {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
@@ -99,6 +110,9 @@ public class DetalleActividadActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Inscribe al usuario en la actividad actual en la base de datos SQLite local, sincroniza la inscripción en Firebase Realtime Database y programa la alarma de recordatorio.
+     */
     private void inscribirse() {
         btnInscribirme.setEnabled(false);
         EjecutorBd.enSegundoPlano(() -> {
@@ -131,6 +145,9 @@ public class DetalleActividadActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Abre la ubicación geográfica de la actividad en una aplicación de mapas externa mediante un Intent geo.
+     */
     private void abrirEnMapa() {
         String nombre = Uri.encode(tvNombre.getText().toString());
         Uri uri = Uri.parse("geo:" + latitud + "," + longitud + "?q=" + latitud + "," + longitud + "(" + nombre + ")");

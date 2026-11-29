@@ -26,8 +26,8 @@ import com.google.firebase.database.ValueEventListener;
 import java.util.ArrayList;
 
 /**
- * Muestra las inscripciones vigentes del usuario. Con sesión de Firebase la lista se actualiza en
- * tiempo real; sin sesión se lee de SQLite.
+ * Actividad que muestra las inscripciones vigentes del usuario y permite marcarlas como completadas o cancelarlas.
+ * Sincroniza la información en tiempo real con Firebase Realtime Database o desde la base de datos SQLite local.
  */
 public class MisInscripcionesActivity extends AppCompatActivity {
 
@@ -37,6 +37,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
     private String correo;
     private ValueEventListener escucha;
 
+    /**
+     * Inicializa la actividad de inscripciones, configura el RecyclerView, el adaptador y los escuchadores de los botones.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -58,6 +63,9 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         rvInscripciones.setAdapter(adapter);
     }
 
+    /**
+     * Inicia el escuchador de cambios en tiempo real con Firebase Realtime Database para las inscripciones vigentes o las lee de SQLite local.
+     */
     @Override
     protected void onStart() {
         super.onStart();
@@ -79,6 +87,9 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Detiene y remueve el escuchador de tiempo real de Firebase al detener la actividad.
+     */
     @Override
     protected void onStop() {
         super.onStop();
@@ -88,6 +99,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Actualiza la lista de inscripciones en el adaptador y alterna la visibilidad del mensaje de lista vacía.
+     *
+     * @param lista la lista de inscripciones a desplegar
+     */
     private void mostrarLista(ArrayList<Inscripcion> lista) {
         inscripciones.clear();
         inscripciones.addAll(lista);
@@ -95,6 +111,9 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         tvVacio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    /**
+     * Carga de manera asíncrona las inscripciones vigentes del usuario desde la base de datos SQLite local.
+     */
     private void cargarDesdeSqlite() {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
@@ -112,6 +131,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Muestra un cuadro de diálogo con las opciones disponibles para completar o cancelar una inscripción seleccionada.
+     *
+     * @param inscripcion la inscripción sobre la cual se realizarán las opciones
+     */
     private void mostrarOpciones(Inscripcion inscripcion) {
         String[] opciones = {getString(R.string.opcion_completar), getString(R.string.opcion_cancelar)};
         new AlertDialog.Builder(this)
@@ -126,6 +150,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
                 .show();
     }
 
+    /**
+     * Muestra un cuadro de diálogo de confirmación antes de cancelar una inscripción.
+     *
+     * @param inscripcion la inscripción que se desea cancelar
+     */
     private void confirmarCancelacion(Inscripcion inscripcion) {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.cancelar_titulo)
@@ -135,6 +164,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
                 .show();
     }
 
+    /**
+     * Marca una inscripción como completada en SQLite, cancela su recordatorio programado y actualiza el estado en Firebase Realtime Database.
+     *
+     * @param inscripcion la inscripción que se marcará como completada
+     */
     private void completar(Inscripcion inscripcion) {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
@@ -157,6 +191,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Cancela una inscripción en SQLite devolviendo el cupo a la actividad, destruye el recordatorio y elimina el registro en Firebase Realtime Database.
+     *
+     * @param inscripcion la inscripción que se cancelará
+     */
     private void cancelar(Inscripcion inscripcion) {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());

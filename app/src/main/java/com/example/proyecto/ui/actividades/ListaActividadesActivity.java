@@ -30,6 +30,10 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * Actividad que muestra la lista de actividades de voluntariado disponibles en un RecyclerView
+ * e integra el sensor acelerómetro del dispositivo para recargar la lista mediante sacudidas.
+ */
 public class ListaActividadesActivity extends AppCompatActivity implements SensorEventListener {
 
     private static final float UMBRAL_SACUDIDA = 2.5f;
@@ -48,6 +52,11 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
     private HandlerThread hiloSensor;
     private long ultimaSacudida = 0;
 
+    /**
+     * Inicializa la actividad, configura las vistas, los escuchadores de navegación y obtiene el sensor acelerómetro del dispositivo.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -77,6 +86,9 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
         });
     }
 
+    /**
+     * Carga las actividades desde la base de datos y registra el escuchador del sensor acelerómetro al reanudar la actividad.
+     */
     @Override
     protected void onResume() {
         super.onResume();
@@ -84,12 +96,18 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
         registrarSensor();
     }
 
+    /**
+     * Detiene el escuchador del sensor acelerómetro al pausar la actividad para preservar batería.
+     */
     @Override
     protected void onPause() {
         super.onPause();
         detenerSensor();
     }
 
+    /**
+     * Cierra el ayudante de la base de datos SQLite y finaliza el hilo ejecutor al destruir la actividad.
+     */
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -97,6 +115,9 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
         executor.shutdown();
     }
 
+    /**
+     * Consulta de forma asíncrona todas las actividades guardadas en SQLite y las vincula al RecyclerView mediante el adaptador.
+     */
     private void cargarActividades() {
         executor.execute(() -> {
             ArrayList<Actividad> actividades = dbHelper.obtenerActividades();
@@ -114,6 +135,9 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
         });
     }
 
+    /**
+     * Inicializa un hilo secundario y registra el escuchador del sensor acelerómetro en dicho hilo.
+     */
     private void registrarSensor() {
         if (acelerometro == null) {
             return;
@@ -124,6 +148,9 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
                 new Handler(hiloSensor.getLooper()));
     }
 
+    /**
+     * Desregistra el escuchador del acelerómetro y detiene de forma segura el hilo secundario del sensor.
+     */
     private void detenerSensor() {
         sensorManager.unregisterListener(this);
         if (hiloSensor != null) {
@@ -132,6 +159,11 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
         }
     }
 
+    /**
+     * Procesa las lecturas de aceleración del dispositivo y recarga la lista de actividades al detectar un movimiento de sacudida.
+     *
+     * @param event datos del evento del sensor que incluyen la aceleración en los ejes X, Y y Z
+     */
     @Override
     public void onSensorChanged(SensorEvent event) {
         float x = event.values[0];
@@ -148,6 +180,12 @@ public class ListaActividadesActivity extends AppCompatActivity implements Senso
         }
     }
 
+    /**
+     * Se invoca cuando cambia la precisión del sensor.
+     *
+     * @param sensor el sensor afectado
+     * @param accuracy el nuevo valor de precisión
+     */
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
