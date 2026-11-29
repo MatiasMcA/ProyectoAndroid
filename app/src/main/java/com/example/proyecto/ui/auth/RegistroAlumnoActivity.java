@@ -21,6 +21,7 @@ import com.example.proyecto.util.EjecutorBd;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
@@ -28,6 +29,10 @@ import com.google.firebase.database.FirebaseDatabase;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Actividad encargada del registro de nuevos alumnos creando cuentas en Firebase Auth,
+ * sincronizando datos en Realtime Database y almacenando en SQLite local.
+ */
 public class RegistroAlumnoActivity extends AppCompatActivity {
 
     private TextInputLayout tilNombre;
@@ -44,6 +49,11 @@ public class RegistroAlumnoActivity extends AppCompatActivity {
 
     private FirebaseAuth mAuth;
 
+    /**
+     * Inicializa la actividad de registro, configura las vistas y establece los escuchadores de eventos.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -76,6 +86,9 @@ public class RegistroAlumnoActivity extends AppCompatActivity {
         tvIrLogin.setOnClickListener(v -> irALogin());
     }
 
+    /**
+     * Valida los campos ingresados en el formulario de registro y realiza la creación de cuenta en Firebase y la base de datos.
+     */
     private void validarRegistro() {
         String nombre = etNombre.getText().toString().trim();
         String correo = etCorreo.getText().toString().trim();
@@ -115,41 +128,76 @@ public class RegistroAlumnoActivity extends AppCompatActivity {
 
         btnRegistrarme.setEnabled(false);
 
-        mAuth.createUserWithEmailAndPassword(correo, password)
-                .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) {
-                        FirebaseUser user = mAuth.getCurrentUser();
-                        String uid = user != null ? user.getUid() : "";
+        EjecutorBd.enSegundoPlano(() -> {
+            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
+            boolean existeLocal = dbHelper.existeCorreo(correo);
+            dbHelper.close();
 
-                        DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("usuarios").child(uid);
-                        Map<String, Object> datosUsuario = new HashMap<>();
-                        datosUsuario.put("uid", uid);
-                        datosUsuario.put("nombre", nombre);
-                        datosUsuario.put("correo", correo);
-                        datosUsuario.put("carrera", carrera);
-                        userRef.setValue(datosUsuario);
+            EjecutorBd.enPrincipal(() -> {
+                if (isDestroyed()) return;
+                if (existeLocal) {
+                    btnRegistrarme.setEnabled(true);
+                    tilCorreo.setError(getString(R.string.error_correo_existente));
+                    return;
+                }
 
-                        EjecutorBd.enSegundoPlano(() -> {
-                            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
-                            if (!dbHelper.existeCorreo(correo)) {
-                                dbHelper.insertarUsuario(nombre, correo, password, carrera);
+                mAuth.createUserWithEmailAndPassword(correo, password)
+                        .addOnCompleteListener(this, task -> {
+                            if (task.isSuccessful()) {
+                                FirebaseUser user = mAuth.getCurrentUser();
+                                String uid = user != null ? user.getUid() : "";
+
+                                DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("usuarios").child(uid);
+                                Map<String, Object> datosUsuario = new HashMap<>();
+                                datosUsuario.put("uid", uid);
+                                datosUsuario.put("nombre", nombre);
+                                datosUsuario.put("correo", correo);
+                                datosUsuario.put("carrera", carrera);
+                                userRef.setValue(datosUsuario);
+
+                                guardarLocalYFinalizar(nombre, correo, password, carrera);
+                            } else {
+                                Exception e = task.getException();
+                                if (e instanceof FirebaseAuthUserCollisionException) {
+                                    btnRegistrarme.setEnabled(true);
+                                    tilCorreo.setError(getString(R.string.error_correo_existente));
+                                } else {
+                                    guardarLocalYFinalizar(nombre, correo, password, carrera);
+                                }
                             }
-                            dbHelper.close();
-
-                            EjecutorBd.enPrincipal(() -> {
-                                if (isDestroyed()) return;
-                                btnRegistrarme.setEnabled(true);
-                                Toast.makeText(this, R.string.msg_registro_ok, Toast.LENGTH_SHORT).show();
-                                irALogin();
-                            });
                         });
-                    } else {
-                        btnRegistrarme.setEnabled(true);
-                        tilCorreo.setError(getString(R.string.error_correo_existente));
-                    }
-                });
+            });
+        });
     }
 
+    /**
+     * Guarda la información del usuario en la base de datos SQLite local y navega a la pantalla de inicio de sesión.
+     *
+     * @param nombre el nombre completo del alumno
+     * @param correo el correo electrónico del alumno
+     * @param password la contraseña del alumno
+     * @param carrera la carrera del alumno
+     */
+    private void guardarLocalYFinalizar(String nombre, String correo, String password, String carrera) {
+        EjecutorBd.enSegundoPlano(() -> {
+            VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
+            if (!dbHelper.existeCorreo(correo)) {
+                dbHelper.insertarUsuario(nombre, correo, password, carrera);
+            }
+            dbHelper.close();
+
+            EjecutorBd.enPrincipal(() -> {
+                if (isDestroyed()) return;
+                btnRegistrarme.setEnabled(true);
+                Toast.makeText(this, R.string.msg_registro_ok, Toast.LENGTH_SHORT).show();
+                irALogin();
+            });
+        });
+    }
+
+    /**
+     * Navega a la actividad de inicio de sesión y finaliza la actividad actual.
+     */
     private void irALogin() {
         startActivity(new Intent(this, LoginAlumnoActivity.class));
         finish();

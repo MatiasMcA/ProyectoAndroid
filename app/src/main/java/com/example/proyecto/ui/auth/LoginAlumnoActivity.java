@@ -22,6 +22,10 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
 
+/**
+ * Actividad encargada de gestionar el inicio de sesión de alumnos mediante Firebase Authentication
+ * con respaldo en la base de datos SQLite local.
+ */
 public class LoginAlumnoActivity extends AppCompatActivity {
 
     private TextInputLayout tilCorreo;
@@ -33,6 +37,11 @@ public class LoginAlumnoActivity extends AppCompatActivity {
 
     private FirebaseAuth mAuth;
 
+    /**
+     * Inicializa la actividad, configura las vistas, la bandera de seguridad y los escuchadores de los botones.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -62,6 +71,9 @@ public class LoginAlumnoActivity extends AppCompatActivity {
                 startActivity(new Intent(this, RegistroAlumnoActivity.class)));
     }
 
+    /**
+     * Valida las credenciales ingresadas por el usuario y autentica a través de Firebase Auth o la base de datos local.
+     */
     private void validarLogin() {
         String correo = etCorreo.getText().toString().trim();
         String password = etPassword.getText().toString().trim();
@@ -110,6 +122,11 @@ public class LoginAlumnoActivity extends AppCompatActivity {
                 });
     }
 
+    /**
+     * Muestra un mensaje de éxito y navega hacia el menú principal de la aplicación.
+     *
+     * @param correo el correo electrónico del usuario autenticado
+     */
     private void ingresoExitoso(String correo) {
         btnIngresar.setEnabled(true);
         Toast.makeText(this, R.string.msg_login_ok, Toast.LENGTH_SHORT).show();

@@ -15,11 +15,19 @@ import com.example.proyecto.ui.menu.MenuPrincipalActivity;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
+/**
+ * Actividad de bienvenida y punto de entrada principal que verifica la persistencia de la sesión del usuario en Firebase.
+ */
 public class MainActivity extends AppCompatActivity {
 
     private Button btnIrLogin;
     private Button btnIrRegistro;
 
+    /**
+     * Inicializa la actividad y verifica si existe una sesión activa de Firebase antes de mostrar la pantalla principal.
+     *
+     * @param savedInstanceState estado previo de la actividad si fue recreada
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
