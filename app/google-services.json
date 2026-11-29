@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "478881255432",
+    "firebase_url": "https://voluntarist-7ed96-default-rtdb.firebaseio.com",
+    "project_id": "voluntarist-7ed96",
+    "storage_bucket": "voluntarist-7ed96.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:478881255432:android:81832da6cbd1cd7b3e41bd",
+        "android_client_info": {
+          "package_name": "com.example.proyecto"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBzohMryh4lfeMUfJ5djT82Sh6thMNl0F4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
