@@ -75,8 +75,8 @@ public class LoginAlumnoActivity extends AppCompatActivity {
      * Valida las credenciales ingresadas por el usuario y autentica a través de Firebase Auth o la base de datos local.
      */
     private void validarLogin() {
-        String correo = etCorreo.getText().toString().trim();
-        String password = etPassword.getText().toString().trim();
+        String correo = etCorreo.getText() != null ? etCorreo.getText().toString().trim() : "";
+        String password = etPassword.getText() != null ? etPassword.getText().toString().trim() : "";
 
         tilCorreo.setError(null);
         tilPassword.setError(null);
@@ -128,6 +128,7 @@ public class LoginAlumnoActivity extends AppCompatActivity {
      * @param correo el correo electrónico del usuario autenticado
      */
     private void ingresoExitoso(String correo) {
+        if (isDestroyed()) return;
         btnIngresar.setEnabled(true);
         Toast.makeText(this, R.string.msg_login_ok, Toast.LENGTH_SHORT).show();
         Intent intent = new Intent(this, MenuPrincipalActivity.class);

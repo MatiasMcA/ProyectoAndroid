@@ -13,6 +13,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -43,6 +44,7 @@ import com.google.firebase.database.ValueEventListener;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -115,6 +117,14 @@ public class PerfilActivity extends AppCompatActivity {
                 });
 
         String correo = getIntent().getStringExtra("correo");
+        if (correo == null) {
+            FirebaseUser userActual = FirebaseAuth.getInstance().getCurrentUser();
+            if (userActual != null && userActual.getEmail() != null) {
+                correo = userActual.getEmail();
+            } else {
+                correo = "";
+            }
+        }
         tvCorreoPerfil.setText(getString(R.string.perfil_correo, correo));
         tvSedePerfil.setText(getString(R.string.perfil_sede, getString(R.string.sede_institucion)));
         cargarDatosUsuario(correo);
@@ -156,6 +166,7 @@ public class PerfilActivity extends AppCompatActivity {
         listenerFirebase = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isDestroyed()) return;
                 if (snapshot.exists()) {
                     String nombre = snapshot.child("nombre").getValue(String.class);
                     String carrera = snapshot.child("carrera").getValue(String.class);
@@ -254,9 +265,31 @@ public class PerfilActivity extends AppCompatActivity {
                             }
                         })
                 )
-                .addOnFailureListener(e ->
-                        Toast.makeText(this, "La foto se guardó solo en el dispositivo", Toast.LENGTH_SHORT).show()
-                );
+                .addOnFailureListener(e -> {
+                    guardarFotoBase64EnRealtimeDb();
+                    Toast.makeText(this, "La foto se guardó solo en el dispositivo", Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    /**
+     * Almacena la foto codificada en Base64 en Realtime Database en caso de fallo en Firebase Storage.
+     */
+    private void guardarFotoBase64EnRealtimeDb() {
+        if (userRef == null) return;
+        executor.execute(() -> {
+            String idNombre = usuarioId >= 0 ? String.valueOf(usuarioId) : "temp";
+            File carpeta = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+            if (carpeta == null) return;
+            File archivo = new File(carpeta, "perfil_" + idNombre + ".jpg");
+            if (!archivo.exists()) return;
+            Bitmap bitmap = decodificarFoto(archivo);
+            if (bitmap == null) return;
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 70, baos);
+            byte[] bytes = baos.toByteArray();
+            String base64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
+            userRef.child("fotoUrl").setValue("data:image/jpeg;base64," + base64);
+        });
     }
 
     /**

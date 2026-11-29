@@ -18,6 +18,8 @@ import com.example.proyecto.data.InscripcionesNube;
 import com.example.proyecto.data.VoluntariadoDbHelper;
 import com.example.proyecto.model.Inscripcion;
 import com.example.proyecto.util.EjecutorBd;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
@@ -56,6 +58,14 @@ public class HistorialHorasActivity extends AppCompatActivity {
         tvTotalHoras = findViewById(R.id.tvTotalHoras);
         tvVacioHistorial = findViewById(R.id.tvVacioHistorial);
         correo = getIntent().getStringExtra("correo");
+        if (correo == null) {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            if (user != null && user.getEmail() != null) {
+                correo = user.getEmail();
+            } else {
+                correo = "";
+            }
+        }
 
         adapter = new InscripcionAdapter(completadas, null);
         rvHistorial.setLayoutManager(new LinearLayoutManager(this));
@@ -74,8 +84,10 @@ public class HistorialHorasActivity extends AppCompatActivity {
                         @Override
                         public void alCambiar(ArrayList<Inscripcion> lista) {
                             int total = 0;
-                            for (Inscripcion inscripcion : lista) {
-                                total += inscripcion.getHoras();
+                            if (lista != null) {
+                                for (Inscripcion inscripcion : lista) {
+                                    total += inscripcion.getHoras();
+                                }
                             }
                             mostrar(lista, total);
                         }
@@ -110,10 +122,12 @@ public class HistorialHorasActivity extends AppCompatActivity {
      */
     private void mostrar(ArrayList<Inscripcion> lista, int total) {
         completadas.clear();
-        completadas.addAll(lista);
+        if (lista != null) {
+            completadas.addAll(lista);
+        }
         adapter.notifyDataSetChanged();
         tvTotalHoras.setText(getString(R.string.historial_total, total));
-        tvVacioHistorial.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+        tvVacioHistorial.setVisibility(completadas.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     /**

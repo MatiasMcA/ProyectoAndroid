@@ -21,6 +21,8 @@ import com.example.proyecto.data.VoluntariadoDbHelper;
 import com.example.proyecto.model.Inscripcion;
 import com.example.proyecto.util.EjecutorBd;
 import com.example.proyecto.util.RecordatorioHelper;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
@@ -57,6 +59,14 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         RecyclerView rvInscripciones = findViewById(R.id.rvInscripciones);
         tvVacio = findViewById(R.id.tvVacio);
         correo = getIntent().getStringExtra("correo");
+        if (correo == null) {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            if (user != null && user.getEmail() != null) {
+                correo = user.getEmail();
+            } else {
+                correo = "";
+            }
+        }
 
         adapter = new InscripcionAdapter(inscripciones, this::mostrarOpciones);
         rvInscripciones.setLayoutManager(new LinearLayoutManager(this));
@@ -106,9 +116,11 @@ public class MisInscripcionesActivity extends AppCompatActivity {
      */
     private void mostrarLista(ArrayList<Inscripcion> lista) {
         inscripciones.clear();
-        inscripciones.addAll(lista);
+        if (lista != null) {
+            inscripciones.addAll(lista);
+        }
         adapter.notifyDataSetChanged();
-        tvVacio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+        tvVacio.setVisibility(inscripciones.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -137,6 +149,7 @@ public class MisInscripcionesActivity extends AppCompatActivity {
      * @param inscripcion la inscripción sobre la cual se realizarán las opciones
      */
     private void mostrarOpciones(Inscripcion inscripcion) {
+        if (inscripcion == null) return;
         String[] opciones = {getString(R.string.opcion_completar), getString(R.string.opcion_cancelar)};
         new AlertDialog.Builder(this)
                 .setTitle(R.string.opciones_titulo)
@@ -156,6 +169,7 @@ public class MisInscripcionesActivity extends AppCompatActivity {
      * @param inscripcion la inscripción que se desea cancelar
      */
     private void confirmarCancelacion(Inscripcion inscripcion) {
+        if (inscripcion == null) return;
         new AlertDialog.Builder(this)
                 .setTitle(R.string.cancelar_titulo)
                 .setMessage(R.string.cancelar_mensaje)
@@ -170,6 +184,7 @@ public class MisInscripcionesActivity extends AppCompatActivity {
      * @param inscripcion la inscripción que se marcará como completada
      */
     private void completar(Inscripcion inscripcion) {
+        if (inscripcion == null) return;
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
             long usuarioId = dbHelper.obtenerUsuarioId(correo);
@@ -197,6 +212,7 @@ public class MisInscripcionesActivity extends AppCompatActivity {
      * @param inscripcion la inscripción que se cancelará
      */
     private void cancelar(Inscripcion inscripcion) {
+        if (inscripcion == null) return;
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
             long usuarioId = dbHelper.obtenerUsuarioId(correo);
