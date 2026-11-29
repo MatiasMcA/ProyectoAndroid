@@ -14,18 +14,26 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.proyecto.R;
 import com.example.proyecto.adapter.InscripcionAdapter;
+import com.example.proyecto.data.InscripcionesNube;
 import com.example.proyecto.data.VoluntariadoDbHelper;
 import com.example.proyecto.model.Inscripcion;
 import com.example.proyecto.util.EjecutorBd;
+import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
 
+/**
+ * Muestra las actividades completadas y el total de horas. Con sesión de Firebase se actualiza en
+ * tiempo real; sin sesión se lee de SQLite.
+ */
 public class HistorialHorasActivity extends AppCompatActivity {
 
     private TextView tvTotalHoras;
     private TextView tvVacioHistorial;
     private InscripcionAdapter adapter;
     private final ArrayList<Inscripcion> completadas = new ArrayList<>();
+    private String correo;
+    private ValueEventListener escucha;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,15 +50,56 @@ public class HistorialHorasActivity extends AppCompatActivity {
         RecyclerView rvHistorial = findViewById(R.id.rvHistorial);
         tvTotalHoras = findViewById(R.id.tvTotalHoras);
         tvVacioHistorial = findViewById(R.id.tvVacioHistorial);
+        correo = getIntent().getStringExtra("correo");
 
         adapter = new InscripcionAdapter(completadas, null);
         rvHistorial.setLayoutManager(new LinearLayoutManager(this));
         rvHistorial.setAdapter(adapter);
-
-        cargarHistorial(getIntent().getStringExtra("correo"));
     }
 
-    private void cargarHistorial(String correo) {
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (InscripcionesNube.haySesion()) {
+            escucha = InscripcionesNube.escuchar(VoluntariadoDbHelper.ESTADO_COMPLETADA,
+                    new InscripcionesNube.OnCambio() {
+                        @Override
+                        public void alCambiar(ArrayList<Inscripcion> lista) {
+                            int total = 0;
+                            for (Inscripcion inscripcion : lista) {
+                                total += inscripcion.getHoras();
+                            }
+                            mostrar(lista, total);
+                        }
+
+                        @Override
+                        public void alFallar() {
+                            cargarDesdeSqlite();
+                        }
+                    });
+        } else {
+            cargarDesdeSqlite();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (escucha != null) {
+            InscripcionesNube.dejarDeEscuchar(escucha);
+            escucha = null;
+        }
+    }
+
+    private void mostrar(ArrayList<Inscripcion> lista, int total) {
+        completadas.clear();
+        completadas.addAll(lista);
+        adapter.notifyDataSetChanged();
+        tvTotalHoras.setText(getString(R.string.historial_total, total));
+        tvVacioHistorial.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void cargarDesdeSqlite() {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
             long usuarioId = dbHelper.obtenerUsuarioId(correo);
@@ -63,11 +112,7 @@ public class HistorialHorasActivity extends AppCompatActivity {
                 if (isDestroyed()) {
                     return;
                 }
-                completadas.clear();
-                completadas.addAll(lista);
-                adapter.notifyDataSetChanged();
-                tvTotalHoras.setText(getString(R.string.historial_total, total));
-                tvVacioHistorial.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+                mostrar(lista, total);
             });
         });
     }

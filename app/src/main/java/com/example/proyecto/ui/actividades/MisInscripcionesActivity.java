@@ -16,20 +16,26 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.proyecto.R;
 import com.example.proyecto.adapter.InscripcionAdapter;
+import com.example.proyecto.data.InscripcionesNube;
 import com.example.proyecto.data.VoluntariadoDbHelper;
 import com.example.proyecto.model.Inscripcion;
 import com.example.proyecto.util.EjecutorBd;
 import com.example.proyecto.util.RecordatorioHelper;
+import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
 
+/**
+ * Muestra las inscripciones vigentes del usuario. Con sesión de Firebase la lista se actualiza en
+ * tiempo real; sin sesión se lee de SQLite.
+ */
 public class MisInscripcionesActivity extends AppCompatActivity {
 
-    private RecyclerView rvInscripciones;
     private TextView tvVacio;
     private InscripcionAdapter adapter;
     private final ArrayList<Inscripcion> inscripciones = new ArrayList<>();
     private String correo;
+    private ValueEventListener escucha;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,18 +49,53 @@ public class MisInscripcionesActivity extends AppCompatActivity {
         });
         findViewById(R.id.btnVolver).setOnClickListener(v -> finish());
 
-        rvInscripciones = findViewById(R.id.rvInscripciones);
+        RecyclerView rvInscripciones = findViewById(R.id.rvInscripciones);
         tvVacio = findViewById(R.id.tvVacio);
         correo = getIntent().getStringExtra("correo");
 
         adapter = new InscripcionAdapter(inscripciones, this::mostrarOpciones);
         rvInscripciones.setLayoutManager(new LinearLayoutManager(this));
         rvInscripciones.setAdapter(adapter);
-
-        cargarInscripciones();
     }
 
-    private void cargarInscripciones() {
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (InscripcionesNube.haySesion()) {
+            escucha = InscripcionesNube.escuchar(VoluntariadoDbHelper.ESTADO_INSCRITO,
+                    new InscripcionesNube.OnCambio() {
+                        @Override
+                        public void alCambiar(ArrayList<Inscripcion> lista) {
+                            mostrarLista(lista);
+                        }
+
+                        @Override
+                        public void alFallar() {
+                            cargarDesdeSqlite();
+                        }
+                    });
+        } else {
+            cargarDesdeSqlite();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (escucha != null) {
+            InscripcionesNube.dejarDeEscuchar(escucha);
+            escucha = null;
+        }
+    }
+
+    private void mostrarLista(ArrayList<Inscripcion> lista) {
+        inscripciones.clear();
+        inscripciones.addAll(lista);
+        adapter.notifyDataSetChanged();
+        tvVacio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void cargarDesdeSqlite() {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
             long usuarioId = dbHelper.obtenerUsuarioId(correo);
@@ -66,10 +107,7 @@ public class MisInscripcionesActivity extends AppCompatActivity {
                 if (isDestroyed()) {
                     return;
                 }
-                inscripciones.clear();
-                inscripciones.addAll(lista);
-                adapter.notifyDataSetChanged();
-                tvVacio.setVisibility(lista.isEmpty() ? View.VISIBLE : View.GONE);
+                mostrarLista(lista);
             });
         });
     }
@@ -100,16 +138,21 @@ public class MisInscripcionesActivity extends AppCompatActivity {
     private void completar(Inscripcion inscripcion) {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
-            dbHelper.completarInscripcion(inscripcion.getInscripcionId());
+            long usuarioId = dbHelper.obtenerUsuarioId(correo);
+            dbHelper.completarInscripcionPorActividad(usuarioId, inscripcion.getActividadId());
             dbHelper.close();
 
             EjecutorBd.enPrincipal(() -> {
                 if (isDestroyed()) {
                     return;
                 }
-                Toast.makeText(this, R.string.msg_inscripcion_completada, Toast.LENGTH_SHORT).show();
                 RecordatorioHelper.cancelar(getApplicationContext(), inscripcion.getActividadId());
-                cargarInscripciones();
+                InscripcionesNube.actualizarEstado(inscripcion.getActividadId(),
+                        VoluntariadoDbHelper.ESTADO_COMPLETADA);
+                Toast.makeText(this, R.string.msg_inscripcion_completada, Toast.LENGTH_SHORT).show();
+                if (!InscripcionesNube.haySesion()) {
+                    cargarDesdeSqlite();
+                }
             });
         });
     }
@@ -117,16 +160,20 @@ public class MisInscripcionesActivity extends AppCompatActivity {
     private void cancelar(Inscripcion inscripcion) {
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
-            dbHelper.cancelarInscripcion(inscripcion.getInscripcionId(), inscripcion.getActividadId());
+            long usuarioId = dbHelper.obtenerUsuarioId(correo);
+            dbHelper.cancelarInscripcionPorActividad(usuarioId, inscripcion.getActividadId());
             dbHelper.close();
 
             EjecutorBd.enPrincipal(() -> {
                 if (isDestroyed()) {
                     return;
                 }
-                Toast.makeText(this, R.string.msg_inscripcion_cancelada, Toast.LENGTH_SHORT).show();
                 RecordatorioHelper.cancelar(getApplicationContext(), inscripcion.getActividadId());
-                cargarInscripciones();
+                InscripcionesNube.eliminar(inscripcion.getActividadId());
+                Toast.makeText(this, R.string.msg_inscripcion_cancelada, Toast.LENGTH_SHORT).show();
+                if (!InscripcionesNube.haySesion()) {
+                    cargarDesdeSqlite();
+                }
             });
         });
     }
