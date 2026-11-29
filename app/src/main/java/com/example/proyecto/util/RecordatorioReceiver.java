@@ -19,8 +19,19 @@ import androidx.core.content.ContextCompat;
 import com.example.proyecto.R;
 import com.example.proyecto.ui.auth.MainActivity;
 
+/**
+ * Receptor de transmisiones (BroadcastReceiver) responsable de recibir la señal de alarma
+ * y construir y mostrar la notificación de recordatorio para las actividades de voluntariado.
+ */
 public class RecordatorioReceiver extends BroadcastReceiver {
 
+    /**
+     * Se ejecuta cuando el receptor recibe la transmisión de la alarma programada.
+     * Crea el canal de notificación si es necesario y muestra la notificación al usuario.
+     *
+     * @param context el contexto en el que se ejecuta el receptor
+     * @param intent el Intent recibido con los datos adicionales de la actividad
+     */
     @SuppressLint("MissingPermission")
     @Override
     public void onReceive(Context context, Intent intent) {
