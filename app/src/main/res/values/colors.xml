@@ -3,4 +3,11 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="rojo_cerrar">#D32F2F</color>
+
+    <color name="st_verde_principal">#0B4A2D</color>
+    <color name="st_verde_oscuro">#052F1B</color>
+    <color name="st_verde_medio">#136A42</color>
+    <color name="st_verde_claro">#2E8B57</color>
+    <color name="st_verde_suave">#E8F5E9</color>
+    <color name="st_fondo">#F8FAF8</color>
 </resources>
