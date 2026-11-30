@@ -22,6 +22,8 @@ import com.example.proyecto.data.InscripcionesNube;
 import com.example.proyecto.util.EjecutorBd;
 import com.example.proyecto.util.RecordatorioHelper;
 import com.example.proyecto.model.InscripcionNube;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 /**
  * Actividad que muestra los detalles completos de una actividad de voluntariado y permite al usuario inscribirse o abrir su ubicación geográfica en un mapa externo.
@@ -65,6 +67,12 @@ public class DetalleActividadActivity extends AppCompatActivity {
         btnInscribirme = findViewById(R.id.btnInscribirme);
 
         correo = getIntent().getStringExtra("correo");
+        if (correo == null) {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            if (user != null && user.getEmail() != null) {
+                correo = user.getEmail();
+            }
+        }
         actividadId = getIntent().getLongExtra("actividad_id", -1);
 
         btnInscribirme.setOnClickListener(v -> inscribirse());
@@ -117,7 +125,26 @@ public class DetalleActividadActivity extends AppCompatActivity {
         btnInscribirme.setEnabled(false);
         EjecutorBd.enSegundoPlano(() -> {
             VoluntariadoDbHelper dbHelper = new VoluntariadoDbHelper(getApplicationContext());
-            long usuarioId = dbHelper.obtenerUsuarioId(correo);
+            long usuarioId = -1;
+            if (correo != null && !correo.isEmpty()) {
+                usuarioId = dbHelper.obtenerUsuarioId(correo);
+            }
+            if (usuarioId == -1) {
+                if (correo != null && !correo.isEmpty()) {
+                    if (!dbHelper.existeCorreo(correo)) {
+                        usuarioId = dbHelper.insertarUsuario("Alumno Voluntario", correo, "123456", "Santo Tomás");
+                    } else {
+                        usuarioId = dbHelper.obtenerUsuarioId(correo);
+                    }
+                } else {
+                    try (Cursor cursor = dbHelper.getReadableDatabase().rawQuery("SELECT _id FROM usuarios LIMIT 1", null)) {
+                        if (cursor.moveToFirst()) {
+                            usuarioId = cursor.getLong(0);
+                        }
+                    }
+                }
+            }
+
             int resultado = dbHelper.inscribirUsuario(usuarioId, actividadId);
             InscripcionNube nube = resultado == VoluntariadoDbHelper.RESULTADO_OK
                     ? dbHelper.obtenerInscripcionNube(actividadId) : null;
